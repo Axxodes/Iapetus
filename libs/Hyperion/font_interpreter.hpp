@@ -4,7 +4,7 @@
 #include <iostream>
 
 #include "renderer.hpp"
-#include "filehandler.hpp"
+#include "file_handler.hpp"
 
 struct Line
 {

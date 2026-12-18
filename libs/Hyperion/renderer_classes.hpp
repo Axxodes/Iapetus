@@ -1,8 +1,9 @@
 #pragma once
 
-#include "math.hpp"
-#include "propertiesclasses.hpp"
+#include "properties_classes.hpp"
 #include <windows.h>
+
+#include <macros.hpp>
 
 struct Vector3 
 {
@@ -23,6 +24,11 @@ struct Vector3
         return Vector3(x+vec2.x,y+vec2.y,z+vec2.z);
     }
 
+    Vector3 operator-(Vector3 vec2) const
+    {
+        return Vector3(x-vec2.x,y-vec2.y,z-vec2.z);
+    }
+
     Vector3 operator*(double multiplier) const
     {
         return {x*multiplier,y*multiplier,z*multiplier};
@@ -31,6 +37,11 @@ struct Vector3
     friend Vector3 operator*(double multiplier, Vector3 v)
     {
         return v*multiplier;
+    }
+
+    double operator*(const Vector3& other) const
+    {
+        return x * other.x + y * other.y + z * other.z;
     }
 };
 
@@ -60,3 +71,30 @@ struct Vector2
         return v*multiplier;
     }
 };
+
+struct DepthBuffer
+{   
+    size_t capacity;
+    float* memory;
+};
+
+inline DepthBuffer setupDepthBuffer(int width, int height)
+{
+    size_t size = static_cast<size_t>(width*height);
+
+    DepthBuffer depthBuffer;
+    depthBuffer.memory = static_cast<float*>(malloc(sizeof(float)*size));
+
+    if(!depthBuffer.memory)
+    {
+        return {};
+    }
+
+    for(size_t i{0};i<size;i++)
+    {
+        depthBuffer.memory[i] = MAX_FLOAT;
+    }
+
+    depthBuffer.capacity = size;
+    return depthBuffer;
+}

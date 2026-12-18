@@ -1,8 +1,12 @@
 #include "window.hpp"
-// #include <gpucompute.hpp>
+//#include "gpu_compute.hpp"
 
 int main()
 {
+    /*if(!setupVulkanForIapetus())
+    {
+        quitApp();
+    } */
     initialise_window(750,400);
-    // setupVulkanForIapetus();
+    // anything beyond this point is AFTER the main application exits
 }

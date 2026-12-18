@@ -1,0 +1,21 @@
+#version 450
+
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 1) readonly buffer ParticleSSBOIn {
+    vec3 vectorsIn[];
+};
+
+layout(std430, binding = 2) buffer ParticleSSBOOut {
+    vec3 vectorsOut[];
+};
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+
+    if(index >= vectorsIn.length())
+        return;
+
+    vectorsOut[index] = vectorsIn[index] * vectorsIn[index];
+}

@@ -24,14 +24,14 @@ static HWND window;
 #include <vector>
 
 #include "renderer.hpp"
-#include "rendererclasses.hpp"
+#include "renderer_classes.hpp"
 
 #include <iostream>
 #include "framebuffer.hpp"
-#include "buttonmanager.hpp"
+#include "button_manager.hpp"
 
-#include "filehandler.hpp"
-#include "fontinterpreter.hpp"
+#include "file_handler.hpp"
+#include "font_interpreter.hpp"
 
 #include <fstream>
 #include <cmath>
@@ -46,11 +46,11 @@ FrameBuffer Buffer {};
 
 // (global)code stuff
 
-int createdButtonAmount {0};
+
 
 // functions			
 
-void quitApp()
+inline void quitApp()
 {
 	running = false;
 }
@@ -111,27 +111,8 @@ LRESULT CALLBACK windows_window_callback(HWND window, UINT msg,
 			//wanted to note here that the cout autoflush system apparantly doesnt work so i need to manually flush it rn, idk if i turned it off somehow lol
 			// ill be including endl in every cout, if theres a fix, please help! (as flushing manually with every cout isnt very optimised)
 
-			createdButtonAmount = syncCurrentButtonCount();
-
-			int foundButton;
-			bool didWeFindAButton {false};
-
-			std::vector<Button> returnedButtonArray = returnButtonArray();
-
-			for (int i{0};i<createdButtonAmount;i++)
+			if (clickButtonAt(cursorx, cursory))
 			{
-				Button button = returnedButtonArray[i];
-				if (cursorx >= button.x && cursorx < button.x+button.width && cursory >= button.y && cursory < button.y+button.height)
-				{
-					didWeFindAButton = true;
-					foundButton = i;
-				}
-			}
-
-			if (didWeFindAButton == true)
-			{
-				Button button = returnedButtonArray[foundButton];
-				button.onClick();
 				returnFrame();
 			}
 
@@ -140,18 +121,21 @@ LRESULT CALLBACK windows_window_callback(HWND window, UINT msg,
 
 		case WM_KEYDOWN:
 		{
-			if (wParam == VK_SHIFT)
+			if(wParam == VK_SHIFT)
 			{
-				addButton(50,50,50,50,Color3{255,255,255},buttonPrint);
-
-				int fontSize{3};
-
-				Font font;
-				openFont(L"Default",&font);
-				drawText(Vector2(10,10),&font,fontSize,"PROPERTIES");
-
 				returnFrame();
 			}
+			break;
+		}
+
+		case WM_PAINT:
+		{ 
+			PAINTSTRUCT ps; 
+
+			BeginPaint(window, &ps); 
+			EndPaint(window, &ps); 
+
+			frameChanged = true; 
 			break;
 		}
 
@@ -163,7 +147,7 @@ LRESULT CALLBACK windows_window_callback(HWND window, UINT msg,
 	}
 	return result;
 }
-bool platform_create_window(int width, int height, const char* title)
+inline bool platform_create_window(int width, int height, const char* title)
 {
 	HINSTANCE instance = GetModuleHandleA(0);
 
@@ -204,18 +188,18 @@ bool platform_create_window(int width, int height, const char* title)
 	return true;
 }
 
-void platform_update_window()
+inline void platform_update_window()
 {
 	MSG msg;
 
-	while(PeekMessageA(&msg, window,0,0,PM_REMOVE))
+	while(PeekMessageA(&msg, nullptr,0,0,PM_REMOVE))
 	{
 		TranslateMessage(&msg);
 		DispatchMessageA(&msg);
 	}
 }
 
-void displayBuffer(HWND window, FrameBuffer fa)
+inline void displayBuffer(HWND window, FrameBuffer fa)
 {
 	HDC subwindow = GetDC(window);
 	RECT rect;
@@ -232,33 +216,27 @@ void displayBuffer(HWND window, FrameBuffer fa)
 	bitmapInfo.bmiHeader.biPlanes = 1;
 	bitmapInfo.bmiHeader.biBitCount = 32;
 	bitmapInfo.bmiHeader.biCompression = BI_RGB;
-	
-	StretchDIBits(subwindow, // reference to hdc
-				  0,        	 // xdest
-				  0,        	 // ydest
-				  width,
-				  height,
-				  0,
-				  0,
-				  width,
-				  height,
-				  fa.memory,	 //reference to the allocated memory
-				  &bitmapInfo,   //info on reading the allocated memory (see line 8 through 15 of the function)
-				  DIB_RGB_COLORS,//usage
-				  SRCCOPY        //i have no idea
 
+	SetDIBitsToDevice(subwindow, // reference to hdc
+					  0, 
+					  0,
+					  width,
+					  height,
+					  0,
+				 	  0,
+					  0,
+					  height,
+					  fa.memory, //reference to the allocated memory
+					  &bitmapInfo, //info on reading the allocated memory (see line 8 through 15 of the function)
+					  DIB_RGB_COLORS //color usage
 	);
+	
 	ReleaseDC(window, subwindow);
 
 	std::cout << "Frame Rendered" <<std::endl;
 }
 
-std::chrono::microseconds evaluateUpdateFPS(int updatedFPS)
-{
-	return std::chrono::microseconds(1000000/updatedFPS);
-}
-
-void initialise_window(int x, int y)
+inline void initialise_window(int x, int y)
 {
     platform_create_window(x,y,"Iapetus");
 
@@ -272,47 +250,61 @@ void initialise_window(int x, int y)
 		quitApp();
 	}
 
-	auto targetFrameTime = evaluateUpdateFPS(updateFPS);
-
 	// main update loop
+
+	LARGE_INTEGER freq;
+	QueryPerformanceFrequency(&freq);
+
+	createTriangle(Vector3(-3,-2,6), Vector3(3,-2,6), Vector3(-3,4,6), Color3(255,0,0));
+	addTriangle(Vector3(3,-2,6), Vector3(3,4,6), Vector3(-3,4,6), Color3(0,255,0));
+
+	addButton(50,50,50,50,Color3{255,255,255},changeTriangleColor);
+
+	int fontSize{5};
+
+	Font font;
+	openFont(L"Default",&font);
 
 	while(running)
 	{
-		auto start = std::chrono::high_resolution_clock::now();
+		if (!frameChanged) WaitMessage(); 
 
 		platform_update_window();
 
-		if (frameChanged == true)
+		if(frameChanged)
 		{
+			LARGE_INTEGER a, b;
+			QueryPerformanceCounter(&a);
+
+			clearFrameBuffer();
+
 			RECT rect;
 			GetClientRect(window, &rect);
 
-			int width = rect.right - rect.left;
+			int width  = rect.right - rect.left;
 			int height = rect.bottom - rect.top;
 
-			updateRenderDimensions(width,height);
-			updateFrameBufferDimensions(width,height);
+			updateRenderDimensions(width, height);
+			updateFrameBufferDimensions(width, height);
 
-			std::vector<Button> returnedButtonArray = returnButtonArray();
+			renderloop();
 
-			createdButtonAmount = syncCurrentButtonCount();
-			std::cout << "Main runningloop says: " << width << ',' << height << std::endl;
+			drawText(Vector2(10,10),&font,fontSize,"CHANGE");
 
-			renderloop(returnedButtonArray,createdButtonAmount);
-			displayBuffer(window,Buffer);
-			
+			displayBuffer(window, Buffer);
+
+			QueryPerformanceCounter(&b);
+
+			double ticks = static_cast<double>(b.QuadPart - a.QuadPart);
+
+			char title[96];
+			std::snprintf(title, sizeof(title), "Iapetus - %.0f ticks (%.0f Hz) - %.0f FPS", ticks, static_cast<double>(freq.QuadPart),static_cast<double>(freq.QuadPart)/ticks);
+			SetWindowTextA(window, title);
+
 			frameChanged = false;
 		}
-
-		auto end = std::chrono::high_resolution_clock::now();
-
-    	auto duration = duration_cast<std::chrono::microseconds>(end - start);
-
-		if (duration < targetFrameTime)
-		{
-			std::this_thread::sleep_for(targetFrameTime - duration);
-		}
 	}
+
 	std::free(Buffer.memory);
 	RESET_FILEBUFFER();
 }

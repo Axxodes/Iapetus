@@ -1,10 +1,3 @@
-# Iapetus (Game engine)
-
-This game engine is open source so that improvements can find place faster and bugs can be readily fixed.
-I want to keep this as the main page for my game engine.
-
-Currently, only on windows. We're focusing on the game engine itself and only then we'll port it to other operating systems.
-
 # What is Iapetus?
 
 Iapetus is a C++ game engine with its main focus being optmisation: small file size, lightweight on cpu/gpu and relatively low RAM usage.
@@ -14,10 +7,17 @@ C++20 required
 The renderer that we use is custom made and is called 'Hyperion' or in greek letters: Ὑπερίων, being the Greek titan of light.
 It's meant to give the most we can for a lightweight engine.
 
+# Iapetus (Game engine)
+
+This game engine is open source so that improvements can find place faster and bugs can be readily fixed.
+I want to keep this as the main page for my game engine.
+
+Currently, only on windows. We're focusing on the game engine itself and only then we'll port it to other operating systems.
+
 # Why use Iapetus?
 
 The engine is lightweight.
-It allows for  lightweight games, so your game could run on even the eldest of computers.
+It allows for  lightweight games, so it is a better alternative to other game engines.
 
 # How to use Iapetus?
 

@@ -1,13 +1,13 @@
 #pragma once
 
-#include "propertiesclasses.hpp"
-#include "rendererclasses.hpp"
+#include "properties_classes.hpp"
+#include "renderer_classes.hpp"
 
 #include <windows.h>
 
 #include "framebuffer.hpp"
-#include "buttonmanager.hpp"
-#include "objectmanager.hpp"
+#include "button_manager.hpp"
+#include "object_manager.hpp"
 
 #include <cmath>
 #include "math.hpp"
@@ -19,12 +19,14 @@
 #include <algorithm>
 #include <array>
 
+#include <thread>
+
 extern HWND window;
 
 int widthRenderer {};
 int heightRenderer {};
 
-void updateRenderDimensions(int widthIn, int heightIn)
+inline void updateRenderDimensions(int widthIn, int heightIn)
 {
     widthRenderer = widthIn;
     heightRenderer = heightIn;
@@ -33,7 +35,7 @@ void updateRenderDimensions(int widthIn, int heightIn)
 // Incase this ever changes
 constexpr double pi {3.141592653589793};
 
-void setPixelOnScreen(int x, int y, Color3 colorIn)
+inline void setPixelOnScreen(int x, int y, Color3 colorIn)
 {
     if (0 > x or 0 > y)
     {
@@ -47,7 +49,7 @@ void setPixelOnScreen(int x, int y, Color3 colorIn)
     }
 }
 
-Color3 getGradient(const Color3& background,const Color3& lineColor,double coverage)
+inline Color3 getGradient(const Color3& background,const Color3& lineColor,double coverage)
 {
     coverage = std::clamp(coverage, 0.0, 1.0);
 
@@ -62,7 +64,7 @@ Color3 getGradient(const Color3& background,const Color3& lineColor,double cover
 
 
 
-void drawCircle(Vector2 midpoint,int radius, Color3 color)
+inline void drawCircle(Vector2 midpoint,int radius, Color3 color)
 {
     int x {0};
     int y {-radius};
@@ -93,7 +95,7 @@ void drawCircle(Vector2 midpoint,int radius, Color3 color)
     }
 }
 
-void drawLine(Vector2 vec1, Vector2 vec2, Color3 color)
+inline void drawLine(Vector2 vec1, Vector2 vec2, Color3 color)
 {
     const double x1 = static_cast<double>(vec1.x);
     const double y1 = static_cast<double>(vec1.y);
@@ -136,17 +138,13 @@ void drawLine(Vector2 vec1, Vector2 vec2, Color3 color)
             const int y = static_cast<int>(std::floor(exactY));
             const double fraction = exactX - x;
 
-            setPixelOnScreen(
-                x, y,
-                getGradient(getPixelColor(x, y), color, 1.0 - fraction));
-            setPixelOnScreen(
-                x + 1, y,
-                getGradient(getPixelColor(x + 1, y), color, fraction));
+            setPixelOnScreen(x,y,getGradient(getPixelColor(x, y), color, 1.0 - fraction));
+            setPixelOnScreen(x+1,y,getGradient(getPixelColor(x + 1, y), color, fraction));
         }
     }
 }
 
-void bresenhamLineDraw(int x1, int y1, int x2, int y2, Color3 color)
+inline void bresenhamLineDraw(int x1, int y1, int x2, int y2, Color3 color)
 {
     const int dx = std::abs(x2 - x1);
     const int sx = (x1 < x2) ? 1 : -1;
@@ -176,7 +174,7 @@ void bresenhamLineDraw(int x1, int y1, int x2, int y2, Color3 color)
     }
 }
 
-void drawBezierCurve(Vector2 pos1, Vector2 pos2, Vector2 anchor, int res)
+inline void drawBezierCurve(Vector2 pos1, Vector2 pos2, Vector2 anchor, int res)
 {
     for(int i{0};i<res;i++)
     {
@@ -189,61 +187,165 @@ void drawBezierCurve(Vector2 pos1, Vector2 pos2, Vector2 anchor, int res)
     }
 }
 
-void drawRectangle(Vector2 position,int sizeX,int sizeY,Color3 color)
+inline void drawRectangle(Vector2 position,int sizeX,int sizeY,Color3 colorIn)
 {
+    if(position.x+sizeX>widthRenderer || position.y+sizeY>heightRenderer)
+    {
+        return;
+    }
     for (int x=0;x<sizeX;x++)
     {
         for (int y=0;y<sizeY;y++)
         {
-            setPixelOnScreen(x+position.x,y+position.y,color);
+            changePixel(position.x+x,position.y+y,colorIn);
         }
     }
 }
 
-void drawCube(Vector2 rootPos, Color3 color); // define ts later bro i dont wanna rn
-
-void renderButtons(std::vector<Button> buttonArray,int buttonAmount)
+inline Vector2 cartesianToStandard(Vector2 point)
 {
-    for(int i {0};i<buttonAmount;i++)
-    {
-        Button button = buttonArray[i];
+    return {(point.x+1)/2*widthRenderer,
+            (1 - (point.y + 1)/2)*heightRenderer};
+}
 
-        for(int x{0};x<button.width;x++)
+inline Vector2 project(Vector3 point)
+{
+    return {point.x/point.z,point.y/point.z};
+}
+
+inline void renderButtons()
+{
+    auto buttons = getButtons();
+    for(const Button& button : buttons)
+    {
+        drawRectangle(Vector2(button.x,button.y),button.width,button.height,button.color);
+    }
+}
+
+inline void rayCast(Camera* camera,const std::vector<Object>& objects)
+{
+    std::vector<const PolyMesh*> polyMeshes;
+
+    for(size_t i{0};i<objects.size();i++)
+    { 
+        const PolyMesh* polyMesh = std::get_if<PolyMesh>(&objects[i].attribute);
+        if(polyMesh != nullptr)
         {
-            for(int y{0};y<button.height;y++)
+            polyMeshes.push_back(polyMesh);
+        }
+    }
+
+    if(polyMeshes.size() == 0)
+    {
+        printf("No polyMeshes loaded into objectArray, cannot raycast.");
+    }
+
+    DepthBuffer depthBuffer = setupDepthBuffer(widthRenderer,heightRenderer);
+
+    for(size_t i{0};i<polyMeshes.size();i++)
+    { 
+        const PolyMesh* polyMesh = polyMeshes[i];
+        for(size_t p{0};p<polyMesh->triangles.size();p++)
+        {
+            // initial triangle
+            const Triangle* triangle = &polyMesh->triangles[p];
+
+            //edges
+
+            Vector3 edge1 = triangle->point1 - triangle->point0;
+            Vector3 edge2 = triangle->point2 - triangle->point0;
+
+            // extra
+
+            double weightPreCalc1 = edge2*edge2;
+            double weightPreCalc2 = edge1*edge2;
+            double weightPreCalc3 = edge1*edge1;
+
+            double denom = weightPreCalc3 * weightPreCalc1 - weightPreCalc2 * weightPreCalc2;
+            // it just happened that this used the same calcs as barycentric weights,
+            // so i used the precalcs for this calc, mb dude
+
+            if (std::abs(denom) < 1e-12) continue;
+
+            Vector3 normal {
+                edge1.y*edge2.z-edge1.z*edge2.y,
+                edge1.z*edge2.x-edge1.x*edge2.z,
+                edge1.x*edge2.y-edge1.y*edge2.x
+            };
+
+            double halfWidthRenderer = widthRenderer/2.0;
+            double halfHeightRenderer = heightRenderer/2.0;
+
+            double tPreCalc = normal*(triangle->point0-camera->origin);
+
+            // bounding box
+
+            /*Vector2 projectedCoord1 = Vector2{(triangle->point0.x/triangle->point0.z+1)/2*widthRenderer,(1-(triangle->point0.y/triangle->point0.z+1)/2)*heightRenderer};
+            Vector2 projectedCoord2 = Vector2{(triangle->point1.x/triangle->point1.z+1)/2*widthRenderer,(1-(triangle->point1.y/triangle->point1.z+1)/2)*heightRenderer};
+            Vector2 projectedCoord3 = Vector2{(triangle->point2.x/triangle->point2.z+1)/2*widthRenderer,(1-(triangle->point2.y/triangle->point2.z+1)/2)*heightRenderer};*/
+
+            Vector2 projectedCoord1 = cartesianToStandard(project(triangle->point0));
+            Vector2 projectedCoord2 = cartesianToStandard(project(triangle->point1));
+            Vector2 projectedCoord3 = cartesianToStandard(project(triangle->point2));
+
+            int xMin = std::min({projectedCoord1.x,projectedCoord2.x,projectedCoord3.x});
+            int xMax = std::max({projectedCoord1.x,projectedCoord2.x,projectedCoord3.x});
+
+            int yMin = std::min({projectedCoord1.y,projectedCoord2.y,projectedCoord3.y});
+            int yMax = std::max({projectedCoord1.y,projectedCoord2.y,projectedCoord3.y});
+
+            for(auto x{xMin};x<xMax;x++)
             {
-                setPixelOnScreen(button.x+x,button.y+y,button.color);
+                for(auto y{yMin};y<yMax;y++)
+                {
+                    Vector3 rayDirection {(static_cast<double>(x) - halfWidthRenderer) / halfHeightRenderer,(halfHeightRenderer - static_cast<double>(y)) / halfHeightRenderer,camera->direction.z};                        
+                    double rayDenom = normal * rayDirection;
+                    if (std::abs(rayDenom) < 1e-12) continue;
+
+                    double t = tPreCalc/rayDenom;
+
+                    if(t > depthBuffer.memory[convertCoordsFrameBuffer(x,y)])
+                    {
+                        continue;
+                    }
+
+                    depthBuffer.memory[convertCoordsFrameBuffer(x,y)] = t;
+
+                    if(t<0) continue;
+
+                    Vector3 q = (camera->origin + (t*rayDirection)) - triangle->point0;
+
+                    double weightMidCalc1 = q * edge1;
+                    double weightMidCalc2 = q * edge2;
+
+                    double w1 = (weightPreCalc1 * weightMidCalc1 - weightPreCalc2 * weightMidCalc2) / denom;
+                    double w2 = (weightPreCalc3 * weightMidCalc2 - weightPreCalc2 * weightMidCalc1) / denom;
+                    double w3 = 1.0 - w1 - w2;
+
+                    if(w1<0||w3<0||w2<0)
+                    {
+                        continue;
+                    }
+
+                    if (!std::isfinite(w1) || !std::isfinite(w2) || !std::isfinite(w3))
+                    {
+                        OUTPUT_ERROR("Raycast may be inaccurate or incomplete due to the barycentric-coordinates calculation failing. (hint: returned NaN on a value)");
+                        continue;
+                    }
+
+                    changePixel(x,y,triangle->color);
+                }
             }
         }
     }
-
-    std::cout << "RenderButtons finished" << std::endl;
 }
 
-void rayCast(Vector3 cameraPos /* ,std::vector<PolyMesh> object*/)
+inline void renderloop()
 {
-    // widthRenderer, heightRenderer
+    renderButtons();
 
-    std::array<Vector3,100> cameraRayPoints;
-    int count {};
-    for(auto x{0};x<10;x++)
-    {
-        // get a point on the grid
-        for(auto y{0};y<10;y++)
-        {
-            cameraRayPoints[count] = Vector3{std::round(cameraPos.x+x),std::round(cameraPos.y+y),cameraPos.z};
-            count++;
-        }
-    }
+    Camera testCamera = Camera(Vector3(0,0,0),Vector3(0,0,1));
+    rayCast(&testCamera,ObjectArray);
 
-    // cast rays from all the the points in cameraRayPoints
-}
-
-void renderloop(std::vector<Button> buttonArray,int buttonAmount)
-{
-    std::cout << "Renderer.hpp says: "<< widthRenderer << ',' << heightRenderer << std::endl;
-
-    renderButtons(buttonArray,buttonAmount);
-    
-    std::cout << "Renderloop finished" << std::endl;
+    std::cout << "Renderloop finished normally" << std::endl;
 }

@@ -4,8 +4,8 @@
 #include <cstring>
 #include <iostream>
 
-#include "rendererclasses.hpp"
-#include "propertiesclasses.hpp"
+#include "renderer_classes.hpp"
+#include "properties_classes.hpp"
 #include "macros.hpp"
 
 #include <windows.h>
@@ -40,11 +40,7 @@ FrameBuffer createFrameBuffer(size_t size, int widthIn, int heightIn)
         OUTPUT_ERROR("Error, framebuffer failed to allocate, retrying...");
         fa.memory = (uint32_t*)std::malloc(size);
 
-        if (!fa.memory)
-        {
-            OUTPUT_ERROR("Error, framebuffer failed to allocate twice, aborting...");
-            return fa;
-        }
+        return fa;
     }
 
     fa.capacity = size;
@@ -87,9 +83,13 @@ FrameBuffer reAllocFrameBuffer(size_t size, int widthIn, int heightIn)
         }
         
         OUTPUT_ERROR("Error, framebuffer failed to re-allocate, aborting...");
-        //i know this doesnt align with the original allocater where it attempts it twice but i'll add this later
         return fa;
     }
+}
+
+void clearFrameBuffer()
+{
+    memset(fa.memory, 0, fa.capacity);
 }
 
 int convertVector2FrameBuffer(Vector2 input)
