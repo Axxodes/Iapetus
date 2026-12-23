@@ -16,9 +16,9 @@
 
 static HWND window;
 
-//normal includes
-
 #endif
+
+//normal includes
 
 #include <string>
 #include <vector>
@@ -33,6 +33,10 @@ static HWND window;
 #include "file_handler.hpp"
 #include "font_interpreter.hpp"
 
+#include "input_dispatcher.hpp"
+
+static InputDispatcher inputDispatcher;
+
 #include <fstream>
 #include <cmath>
 
@@ -40,11 +44,9 @@ static HWND window;
 
 static bool running = true;
 
-int updateFPS {20};
-
 FrameBuffer Buffer {};
 
-// (global)code stuff
+// (global) code stuff
 
 
 
@@ -106,25 +108,34 @@ LRESULT CALLBACK windows_window_callback(HWND window, UINT msg,
 			int cursorx = GET_X_LPARAM(lParam);
             int cursory = GET_Y_LPARAM(lParam);
 
-			std::cout << "Clicked on: " << cursorx << "," << cursory << std::endl;
-
-			//wanted to note here that the cout autoflush system apparantly doesnt work so i need to manually flush it rn, idk if i turned it off somehow lol
-			// ill be including endl in every cout, if theres a fix, please help! (as flushing manually with every cout isnt very optimised)
+			std::cout << "LeftClicked on: " << cursorx << "," << cursory << std::endl;
 
 			if (clickButtonAt(cursorx, cursory))
 			{
 				returnFrame();
 			}
+			else
+			{
+				inputDispatcher.loop_over(MouseButton::Left,MouseButtonState::MouseButtonDown);
+			}
 
     		break;
 		}
 
+		case WM_RBUTTONDOWN:
+		{
+			int cursorx = GET_X_LPARAM(lParam);
+            int cursory = GET_Y_LPARAM(lParam);
+
+			std::cout << "RightClicked on: " << cursorx << "," << cursory << std::endl;
+
+			inputDispatcher.loop_over(MouseButton::Right,MouseButtonState::MouseButtonDown);
+			break;
+		}
+
 		case WM_KEYDOWN:
 		{
-			if(wParam == VK_SHIFT)
-			{
-				returnFrame();
-			}
+			inputDispatcher.loop_over(wParam,KeyState::KeyDown);
 			break;
 		}
 
@@ -250,6 +261,11 @@ inline void initialise_window(int x, int y)
 		quitApp();
 	}
 
+	// keybind setup
+
+	inputDispatcher.Connect(InputEvent{KeyEvent{Key::C,KeyState::KeyDown},changeTriangleColor});
+	inputDispatcher.Connect(InputEvent{KeyEvent{Key::Shift,KeyState::KeyDown},returnFrame});
+
 	// main update loop
 
 	LARGE_INTEGER freq;
@@ -257,13 +273,6 @@ inline void initialise_window(int x, int y)
 
 	createTriangle(Vector3(-3,-2,6), Vector3(3,-2,6), Vector3(-3,4,6), Color3(255,0,0));
 	addTriangle(Vector3(3,-2,6), Vector3(3,4,6), Vector3(-3,4,6), Color3(0,255,0));
-
-	addButton(50,50,50,50,Color3{255,255,255},changeTriangleColor);
-
-	int fontSize{5};
-
-	Font font;
-	openFont(L"Default",&font);
 
 	while(running)
 	{
@@ -288,8 +297,6 @@ inline void initialise_window(int x, int y)
 			updateFrameBufferDimensions(width, height);
 
 			renderloop();
-
-			drawText(Vector2(10,10),&font,fontSize,"CHANGE");
 
 			displayBuffer(window, Buffer);
 

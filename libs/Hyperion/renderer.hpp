@@ -289,10 +289,10 @@ inline void rayCast(Camera* camera,const std::vector<Object>& objects)
             Vector2 projectedCoord3 = cartesianToStandard(project(triangle->point2));
 
             int xMin = std::min({projectedCoord1.x,projectedCoord2.x,projectedCoord3.x});
-            int xMax = std::max({projectedCoord1.x,projectedCoord2.x,projectedCoord3.x});
+            int xMax = std::floor(std::max({projectedCoord1.x,projectedCoord2.x,projectedCoord3.x}))+1;
 
             int yMin = std::min({projectedCoord1.y,projectedCoord2.y,projectedCoord3.y});
-            int yMax = std::max({projectedCoord1.y,projectedCoord2.y,projectedCoord3.y});
+            int yMax = std::floor(std::max({projectedCoord1.y,projectedCoord2.y,projectedCoord3.y}))+1;
 
             for(auto x{xMin};x<xMax;x++)
             {
@@ -332,6 +332,10 @@ inline void rayCast(Camera* camera,const std::vector<Object>& objects)
                         OUTPUT_ERROR("Raycast may be inaccurate or incomplete due to the barycentric-coordinates calculation failing. (hint: returned NaN on a value)");
                         continue;
                     }
+
+                    // try to get correct lighting here with another ray
+
+                    // set the actual pixel in framebuffer
 
                     changePixel(x,y,triangle->color);
                 }
