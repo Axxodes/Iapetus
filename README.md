@@ -24,8 +24,6 @@ It allows for  lightweight games, so it is a better alternative to other game en
 The .exe file is the application itself, you can run it with a command prompt or by double clicking it.
 Games (and apps) created by this engine will also be an exe which can be run through Iapetus or like any other exe.
 
-Build.bat should be ignored, it is to compile the engine with g++, if you adjust some code or assets, you will need to run it.
-
 # Why the name Iapetus?
 
 The name comes from Iapetus, the Greek Titan and father of Prometheus.
